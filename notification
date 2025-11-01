@@ -1,0 +1,122 @@
+import React, { useState, useEffect } from 'react';
+
+export default function App() {
+  // --- STEP 1: MODIFY THE STATE ---
+  // The `todo` state is now an array of objects.
+  const [todos, setTodos] = useState([]);
+  const [input, setInput] = useState('');
+  const [notifyTime, setNotifyTime] = useState(''); // State for the time input
+
+  // State for editing remains the same
+  const [editText, setEditText] = useState('');
+  const [editId, setEditId] = useState(null);
+
+  // --- STEP 2: ADD THE TIMER LOGIC WITH useEffect ---
+  useEffect(() => {
+    // This creates a timer that runs every second.
+    const intervalId = setInterval(() => {
+      const now = Date.now(); // Get the current time in milliseconds
+
+      // Use the functional form of setState to avoid stale state issues inside an interval.
+      setTodos(prevTodos => 
+        prevTodos.map(todo => {
+          // Check if a notification is due and hasn't been sent.
+          if (todo.notifyAt && now >= todo.notifyAt) {
+            alert(`Reminder: It's time for your task "${todo.text}"!`);
+            // Return a new todo object without the notification time to prevent repeated alerts.
+            return { ...todo, notifyAt: null };
+          }
+          return todo; // Otherwise, return the todo unchanged.
+        })
+      );
+    }, 1000); // Check every 1000ms (1 second)
+
+    // IMPORTANT: The cleanup function.
+    // This stops the timer when the component is unmounted to prevent memory leaks.
+    return () => clearInterval(intervalId);
+  }, []); // The empty array [] means this effect runs only ONCE when the component mounts.
+
+  // --- MODIFIED HANDLERS ---
+  const handleAdd = () => {
+    if (input.trim() === "") return;
+
+    const newTodo = {
+      id: Date.now(), // Use a timestamp for a unique ID
+      text: input,
+      completed: false,
+      // Convert the input string to milliseconds if a time was selected
+      notifyAt: notifyTime ? new Date(notifyTime).getTime() : null,
+    };
+
+    setTodos([...todos, newTodo]);
+    setInput('');
+    setNotifyTime(''); // Reset the time input
+  };
+
+  // Now works with IDs, which is more robust than using the index.
+  const del = (id) => {
+    setTodos(todos.filter(todo => todo.id !== id));
+  };
+
+  const edihandle = (todo) => {
+    setEditId(todo.id);
+    setEditText(todo.text);
+  };
+
+  const edisave = () => {
+    const newTodo = todos.map(todo => 
+      todo.id === editId ? { ...todo, text: editText } : todo
+    );
+    setTodos(newTodo);
+    setEditId(null);
+    setEditText('');
+  };
+
+  return (
+    <>
+      {/* --- STEP 3: UPDATE THE UI --- */}
+      <input 
+        type="text" 
+        value={input} 
+        onChange={(e) => setInput(e.target.value)} 
+        placeholder="Add a new task..."
+      />
+      <input 
+        type="datetime-local" 
+        value={notifyTime}
+        onChange={(e) => setNotifyTime(e.target.value)}
+      />
+      <button onClick={handleAdd}>Add Task</button>
+
+      <ul>
+        {todos.map((item) => (
+          // Use the unique item.id for the key. This is a crucial React best practice.
+          <li key={item.id}>
+            {editId === item.id ? (
+              <>
+                <input 
+                  type="text" 
+                  value={editText} 
+                  onChange={(e) => setEditText(e.target.value)} 
+                />
+                <button onClick={edisave}>Save</button>
+              </>
+            ) : (
+              <>
+                {item.text}
+                {/* Display the notification time if it's set */}
+                {item.notifyAt && (
+                  <small style={{ marginLeft: '10px', color: 'gray' }}>
+                    (Reminder at: {new Date(item.notifyAt).toLocaleTimeString()})
+                  </small>
+                )}
+                <button onClick={() => del(item.id)}>Del</button>
+                <button onClick={() => edihandle(item)}>Edit</button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
